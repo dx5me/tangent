@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Tangent: stay on topic on YouTube</title>
+  <meta name="description" content="A Chrome extension that blocks the videos you didn't come for. Say your goal, set a timer, and stay on topic.">
+  <link rel="icon" href="logo.svg">
+  <style>
+    :root { --mark: #d9f522; --ink: #16181d; --paper: #fff; --soft: #565b66; --line: #d5d7dc; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.55 system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2 { font-weight: 800; letter-spacing: -.04em; line-height: 1; text-wrap: balance; }
+    h1 { font-size: clamp(48px, 9vw, 116px); }
+    h2 { font-size: clamp(34px, 5vw, 60px); }
+    h3 { font-size: 21px; line-height: 1.25; letter-spacing: -.01em; }
+    a { color: inherit; text-underline-offset: 3px; }
+    :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+    .in { width: min(1160px, 100% - 40px); margin-inline: auto; }
+    section, .hero { padding-block: clamp(56px, 8vw, 104px); }
+    .soft { color: var(--soft); }
+    .button { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 650; text-decoration: none; }
+    .button.yellow { background: var(--mark); color: var(--ink); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+
+    .hero { background: var(--mark); padding-top: 24px; }
+    nav { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: clamp(40px, 6vw, 72px); font-size: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 750; }
+    .brand img { width: 34px; border-radius: 9px; outline: 2px solid var(--ink); }
+    nav div:last-child { display: flex; gap: 22px; }
+    .lead { max-width: 34em; margin: 24px 0 28px; font-size: clamp(19px, 2vw, 23px); line-height: 1.45; }
+
+    /* The demo: the same sixteen videos, judged for each goal */
+    .demo { margin-top: clamp(44px, 6vw, 72px); }
+    fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
+    legend { float: left; margin-right: 8px; padding: 0; font-weight: 700; }
+    fieldset label { position: relative; }
+    fieldset input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    fieldset span { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 10px; font-size: 16px; font-weight: 600; }
+    fieldset :checked + span { background: var(--ink); color: var(--mark); }
+    fieldset :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
+    .wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .wall li { display: flex; align-items: end; min-height: 112px; padding: 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 600; line-height: 1.25; }
+    .wall li.off { background: transparent; border-color: #16181d40; color: transparent; }
+    .demo p { margin-top: 16px; min-height: 3em; max-width: 44em; font-size: 16px; }
+
+    .dark { background: var(--ink); color: #f3f4ee; }
+    .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+    .split p { margin-top: 20px; }
+    .split img { display: block; width: 100%; height: auto; border: 1.5px solid #383c45; border-radius: 16px; }
+
+    .list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 40px; margin-top: 44px; }
+    .list p { margin-top: 6px; color: var(--soft); font-size: 17px; }
+
+    .plans { display: grid; grid-template-columns: 7fr 5fr; gap: 20px; margin-top: 40px; }
+    .plan { display: flex; flex-direction: column; align-items: start; gap: 18px; padding: clamp(24px, 3vw, 40px); border: 2px solid var(--ink); border-radius: 20px; }
+    .plan.free { background: var(--mark); }
+    .plan h3 { font-size: 32px; letter-spacing: -.03em; }
+    .plan ul { margin: 0; padding-left: 1.1em; }
+    .plan li { margin-bottom: 6px; }
+    .plan .end { margin-top: auto; }
+
+    details { border-top: 1.5px solid var(--line); }
+    details:last-child { border-bottom: 1.5px solid var(--line); }
+    summary { padding: 20px 0; font-size: 20px; font-weight: 650; cursor: pointer; }
+    details p { max-width: 42em; padding-bottom: 22px; color: var(--soft); }
+    footer { padding-block: 32px 56px; font-size: 15px; color: var(--soft); }
+    footer p { max-width: 46em; margin-top: 12px; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .wall li { transition: background .25s, color .15s, border-color .25s; }
+    }
+    @media (max-width: 860px) {
+      .wall { grid-template-columns: 1fr 1fr; }
+      .wall li { min-height: 88px; padding: 12px; font-size: 15px; }
+      .split, .plans { grid-template-columns: minmax(0, 1fr); }
+      .list { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .list { grid-template-columns: 1fr; gap: 26px; }
+      legend { float: none; margin-bottom: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="in">
+      <nav aria-label="Main">
+        <div class="brand"><img src="logo.svg" alt="">Tangent</div>
+        <div><a href="#features">Features</a><a href="#plans">Plans</a></div>
+      </nav>
+      <h1>You came for one video.</h1>
+      <p class="lead">Tangent is a Chrome extension that keeps YouTube on the subject you came for. Say your goal, set a timer, and everything else is blocked until you're done.</p>
+      <div class="actions">
+        <a class="button" data-link="store" hidden>Add to Chrome, free</a>
+        <strong data-soon="store">Coming soon to the Chrome Web Store.</strong>
+      </div>
+
+      <div class="demo">
+        <fieldset>
+          <legend>I'm here for</legend>
+          <label><input type="radio" name="goal" value="" checked><span>nothing yet</span></label>
+          <label><input type="radio" name="goal" value="pre calculus"><span>pre calculus</span></label>
+          <label><input type="radio" name="goal" value="learn python"><span>learn python</span></label>
+          <label><input type="radio" name="goal" value="cook dinner"><span>cook dinner</span></label>
+        </fieldset>
+        <ul class="wall" id="wall"></ul>
+        <p id="result" role="status"></p>
+      </div>
+    </div>
+  </header>
+
+  <section class="dark">
+    <div class="in split">
+      <div>
+        <h2>It asks first.</h2>
+        <p>Open something off topic and Tangent stops the video and checks with you. Go back, save it for later, or watch it anyway. Watching stops your timer, so you always know what it cost.</p>
+      </div>
+      <img src="block-screen.png" width="700" height="470" alt="Tangent's block screen asks: Are you sure you want to be distracted? It shows the goal, the time left and the blocked video, with buttons to go back, save it for later, or say it's on topic.">
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="in">
+      <h2>What you get</h2>
+      <div class="list">
+        <div><h3>Understands subjects</h3><p>A goal like "pre calculus" allows the rest of maths too, even when the title shares no words with it.</p></div>
+        <div><h3>Focus timer and breaks</h3><p>25 minutes, 50 minutes or until you stop. Take a 5 minute break and it starts again by itself.</p></div>
+        <div><h3>Notes on videos</h3><p>Write a note while you watch. It remembers the exact moment, so one click takes you back.</p></div>
+        <div><h3>No Shorts</h3><p>Shorts disappear from YouTube. If a friend sends you one, it opens as a normal video.</p></div>
+        <div><h3>Saved for later</h3><p>Put a tempting video aside in one click and watch it when you've finished.</p></div>
+        <div><h3>Session recap</h3><p>See your minutes and the distractions you skipped, on a picture you can share.</p></div>
+        <div><h3>Quieter pages</h3><p>Comments and end-of-video suggestions are hidden while you focus.</p></div>
+        <div><h3>Your own rules</h3><p>Always allow the channels you trust, and always hide the words you're tired of.</p></div>
+        <div><h3>Streaks</h3><p>See today's focus time and how many days in a row you've kept it up.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="plans" style="padding-top:0">
+    <div class="in">
+      <h2>Free, with a few extras</h2>
+      <div class="plans">
+        <div class="plan free">
+          <h3>Free</h3>
+          <ul>
+            <li>Every feature listed above</li>
+            <li>No limit on sessions</li>
+            <li>No account needed</li>
+          </ul>
+          <div class="end">
+            <a class="button" data-link="store" hidden>Add to Chrome</a>
+            <strong data-soon="store">Coming soon</strong>
+          </div>
+        </div>
+        <div class="plan">
+          <h3>Premium</h3>
+          <ul>
+            <li>Locked sessions you can't quit early</li>
+            <li>30 days of focus history</li>
+            <li>Subjects you teach Tangent yourself</li>
+          </ul>
+          <div class="end">
+            <a class="button yellow" data-link="premium" hidden>Get Premium</a>
+            <strong data-soon="premium">Coming later</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dark" data-needs="coffee" hidden>
+    <div class="in">
+      <h2>Made by a student.</h2>
+      <p style="margin:20px 0 28px;max-width:36em">If Tangent saved you an evening, a coffee helps pay for the time to keep improving it.</p>
+      <a class="button yellow" data-link="coffee">Buy us a coffee</a>
+    </div>
+  </section>
+
+  <section>
+    <div class="in">
+      <h2 style="margin-bottom:32px">Questions</h2>
+      <details><summary>What does Tangent know about me?</summary><p>Nothing leaves your browser. The model that compares videos runs on your computer, and your goals, notes and history are stored there. There is no account and no tracking. The <a href="privacy.html">privacy policy</a> has the details.</p></details>
+      <details><summary>What if it blocks the wrong video?</summary><p>It will sometimes. Press "It's on topic" and the video opens straight away. If you trust a whole channel, you can always allow it.</p></details>
+      <details><summary>Does it work in other languages?</summary><p>You can use it, but it understands English titles best.</p></details>
+      <details><summary>Does it work on my phone?</summary><p>No. It works in Chrome on a computer.</p></details>
+    </div>
+  </section>
+
+  <footer class="in">
+    <div class="actions">
+      <a href="privacy.html">Privacy policy</a>
+      <a data-link="feedback" hidden>Send feedback</a>
+    </div>
+    <p>Tangent works with YouTube but isn't made or endorsed by YouTube or Google.</p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script>
+    for (const link of document.querySelectorAll("[data-link]")) {
+      const url = LINKS[link.dataset.link];
+      link.hidden = !url;
+      if (url) link.href = url;
+    }
+    for (const text of document.querySelectorAll("[data-soon]")) text.hidden = Boolean(LINKS[text.dataset.soon]);
+    for (const part of document.querySelectorAll("[data-needs]")) part.hidden = !LINKS[part.dataset.needs];
+
+    // Tangent's real answers for these titles, including the one it gets wrong.
+    const VIDEOS = ["Eigenvalues, finally explained", "I spent 24 hours in a haunted house", "Python for beginners", "Easy chicken curry in 20 minutes", "Unit circle trick", "Best goals of the season", "Build a todo app in Python", "How to cook perfect rice", "My new gaming setup tour", "Completing the square", "Try not to laugh challenge", "Recursion in 5 minutes", "Derivatives for beginners", "Celebrity drama, explained", "How to sharpen a kitchen knife", "Git crash course"];
+    const ALLOWED = { "pre calculus": [0, 4, 9, 12], "learn python": [2, 6, 15], "cook dinner": [3, 7, 14] };
+    const EXTRA = {
+      "pre calculus": "None of these titles say \"pre calculus\". Tangent knows they're maths.",
+      "learn python": "It also blocked \"Recursion in 5 minutes\", which is really on topic. When that happens, one click lets it through.",
+      "cook dinner": "The knife video stays because it's about cooking too.",
+    };
+    const wall = document.getElementById("wall");
+    const tiles = VIDEOS.map((title) => Object.assign(document.createElement("li"), { textContent: title }));
+    wall.append(...tiles);
+
+    function show(goal) {
+      tiles.forEach((tile, i) => {
+        const off = goal !== "" && !ALLOWED[goal].includes(i);
+        tile.classList.toggle("off", off);
+        tile.ariaHidden = off ? "true" : null;
+      });
+      document.getElementById("result").textContent = goal
+        ? `${ALLOWED[goal].length} of ${VIDEOS.length} example videos left. ${EXTRA[goal]}`
+        : "Pick a goal and see what Tangent would leave on the page.";
+    }
+    document.querySelector("fieldset").addEventListener("change", (event) => show(event.target.value));
+    show(document.querySelector("[name=goal]:checked").value);
+  </script>
+</body>
+</html>
